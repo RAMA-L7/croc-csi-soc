@@ -83,8 +83,9 @@ module csi_accel_core (
   assign push_acc = wr_en && (wr_idx == IDX_IQ_IN) && !soft_wr &&
                     ((fifo_count_q < 5'd16) || pop_now);
 
-  // Datapath (M2A stub; M2B swaps the instance, ports unchanged)
-  csi_datapath_stub i_datapath (
+  // Datapath (M2B CORDIC->median->IIR->variance; latency-agnostic FSM:
+  // pops one entry, waits for out_valid, regardless of pipeline depth)
+  csi_datapath i_datapath (
     .clk_i       (clk_i),
     .rst_ni      (rst_ni),
     .soft_rst_i  (soft_wr),

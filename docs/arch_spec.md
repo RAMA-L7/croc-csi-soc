@@ -40,7 +40,7 @@ User demux rule (`user_pkg::UserAddrMap`): `UserDesign [0x2000_0000, 0x2000_0000
 | `0x2000_0004` | `+0x04` | `STATUS` | R/W1C | `[0]fifo_empty [1]fifo_full [2]wake_irq_pending` (W1C, §5) |
 | `0x2000_0008` | `+0x08` | `THRESH` | R/W | Unsigned Q16.16 wake threshold (§6) |
 | `0x2000_000C` | `+0x0C` | `IQ_IN` | W | FIFO push (§6); reads return 0 |
-| `0x2000_0010` | `+0x10` | `METRIC_OUT` | R | Unsigned Q16.16 saturated metric (§6) |
+| `0x2000_0010` | `+0x10` | `METRIC_OUT` | R | Unsigned Q16.16 saturated metric (§6); sticky latest completed metric — reads do **not** pop the FIFO (M2A-resolved) |
 | `0x2000_0014` | `+0x14` | `DEV_ID` | R | `32'hC510_0001` |
 
 Firmware uses aligned 32-bit accesses only (`reg32()` style, `sw/lib/inc/util.h`).
@@ -56,7 +56,7 @@ Firmware uses aligned 32-bit accesses only (`reg32()` style, `sw/lib/inc/util.h`
 
 - One outstanding transaction in `csi_accel_obi`: sample request on `req&&gnt`; assert `rvalid` for exactly 1 cycle, 1 clock after acceptance, with `rdata/err` valid that cycle and `rid=aid`. No `rready` (upstream `UseRReady=0`). Writes take effect on the accepted cycle; their `rvalid` pulses the next cycle with `rdata=0`.
 - Push to full FIFO: sample dropped, `fifo_full` reads 1; no wrap.
-- `wake_irq_pending` (STATUS[2]): HW sets on threshold crossing when `CTRL.enable&&CTRL.irq_en`; SW W1C clears; HW set wins over a simultaneous W1C. `interrupts_o[0]` is the level `wake_irq_pending && CTRL.irq_en`. ISR must W1C STATUS[2] before re-enabling, else immediate re-trap.
+- `wake_irq_pending` (STATUS[2]): HW sets on threshold crossing when `CTRL.enable` (M2A refinement: `irq_en` gates only the output level, so enabling `irq_en` later still asserts a latched pending); SW W1C clears; HW set wins over a simultaneous W1C. `interrupts_o[0]` is the level `wake_irq_pending && CTRL.irq_en`. ISR must W1C STATUS[2] before re-enabling, else immediate re-trap.
 
 ## 6. Interrupt decision (verified — no new upstream hook needed)
 
@@ -128,3 +128,19 @@ M1 gate evidence: CORDIC max err 6 LSB (225-pt grid); float-vs-fixed drop
 0.000 pp synthetic (100% both) and 0.165 pp on real ESP32 CSI (99.67%
 classifier agreement; absolute real accuracy near chance for both models —
 single-subcarrier limitation, see M1 report §4). Vectors: `verif/vectors/`.
+
+## 12. M2B pipeline addendum (measured)
+
+RTL modules in `rtl/user_domain/csi_accel/` (flat ports; `csi_accel_core`
+is the M3 macro top): `csi_cordic_mag` (12 pipelined iterations, scalar
+stage registers, `z` path dropped as unused — magnitude-path only),
+`csi_median5` (9-comparator sorting network, dead outputs pruned),
+`csi_iir_filter` (64-bit intermediates → s32 clamped states),
+`csi_variance32` (circular buffer, s64/u64 accumulators sized for the
+reachable |lp| ≤ 131070 bound), composed by `csi_datapath`.
+**Latency (measured):** CORDIC 15 cycles + median 1 + IIR 1 + variance 1
+= **18 cycles** from `in_valid_i` cycle to `out_valid_o` cycle.
+Bit-exactness: all 2,000 golden vectors pass at 0 LSB on every stage
+(cordic_mag / median / iir / metric / wake) in RTL simulation; the core
+FSM is latency-agnostic (pop → wait `out_valid`), so pipeline depth does
+not affect CSR/FIFO semantics (sticky `METRIC_OUT`, §3/§5 refinements).
