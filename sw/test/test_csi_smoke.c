@@ -51,7 +51,7 @@ static int wait_metric(uint32_t expected) {
 }
 
 static int fail(int code) {
-    printf("[UART] CSI_SMOKE: FAIL %d\n", code);
+    printf("[UART] CSI_SMOKE: FAIL %x\n", code);
     uart_write_flush();
     return code;
 }

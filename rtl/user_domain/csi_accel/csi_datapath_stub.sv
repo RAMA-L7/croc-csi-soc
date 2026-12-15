@@ -18,11 +18,12 @@ module csi_datapath_stub (
   output logic [31:0] metric_o
 );
 
-  // Unsigned 17-bit magnitudes: |-32768| = 32768 fits exactly, never overflows.
+  // Unsigned 17-bit magnitudes: negate in the 16-bit domain first, then
+  // zero-extend: |-32768| = 32768 (16'h8000) fits exactly, never overflows.
   logic [16:0] i_abs;
   logic [16:0] q_abs;
-  assign i_abs = i_i[15] ? (~{1'b0, i_i} + 17'd1) : {1'b0, i_i};
-  assign q_abs = q_i[15] ? (~{1'b0, q_i} + 17'd1) : {1'b0, q_i};
+  assign i_abs = i_i[15] ? {1'b0, (~i_i + 16'd1)} : {1'b0, i_i};
+  assign q_abs = q_i[15] ? {1'b0, (~q_i + 16'd1)} : {1'b0, q_i};
 
   logic [17:0] sum;
   assign sum = {1'b0, i_abs} + {1'b0, q_abs};  // max 65536

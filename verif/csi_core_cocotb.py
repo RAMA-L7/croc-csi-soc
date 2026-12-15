@@ -161,6 +161,10 @@ async def fifo_full_wrap_and_drop(dut):
             break
         await RisingEdge(dut.clk_i)
     assert status & 0b001
+    # A wrongly accepted 9999 would have been processed by now (FIFO empty,
+    # en=1) and overwritten METRIC_OUT; it must still hold the 16th entry.
+    await cycles(dut, 20)
+    assert (await read_reg(dut, METRIC)) == (1600, 0)
     # FIFO still usable after wrap-around drain.
     await push(dut, 42, 8)
     await poll_metric(dut, 50)

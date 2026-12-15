@@ -16,10 +16,14 @@
 // stalled (gnt=0) during RESP. The manager (xbar) must hold addr/we/be/
 // wdata/aid stable while req&&!gnt, per OBI protocol.
 //
-// Address window: CSRs live in the first 4 KiB at croc_pkg::UserBaseAddr
-// (0x2000_0000). addr[31:12] != UserBaseAddr[31:12] -> error response
-// (err=1, rdata=0) without touching the core. Within the window, CSR
-// decode/err (unaligned, >0x14, partial be) is the core's job.
+// Address window: CSRs live in the first 256 B of the 4 KiB page at
+// croc_pkg::UserBaseAddr (0x2000_0000). Core access requires both the
+// 4 KiB page match (addr[31:12] == UserBaseAddr[31:12]) and
+// addr[11:8] == 4'b0 (only addr[7:0] reaches the core). Any other
+// address -- offsets >= 0x100 within the page or outside the page --
+// gets an error response (err=1, rdata=0) without pulsing the core.
+// Within the first 256 B, CSR decode/err (unaligned, >0x14, partial be)
+// is the core's job.
 
 module csi_accel_obi import croc_pkg::*; (
   input  logic         clk_i,
@@ -44,7 +48,8 @@ module csi_accel_obi import croc_pkg::*; (
   logic        core_err;
   logic        core_irq;
 
-  assign in_window = (obi_req_i.a.addr[31:12] == UserBaseAddr[31:12]);
+  assign in_window = (obi_req_i.a.addr[31:12] == UserBaseAddr[31:12]) &&
+                     (obi_req_i.a.addr[11:8] == 4'b0);
   assign accept = obi_req_i.req && (state_q == ST_IDLE);
 
   csi_accel_core i_core (
