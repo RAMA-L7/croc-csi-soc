@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "total_samples": 2000,
+  "parameters": {
+    "fs_hz_model": 25.0,
+    "input": "signed Q1.15 (I,Q); iq word {I[31:16],Q[15:0]}",
+    "cordic_iterations": 12,
+    "cordic_atan_q15": [
+      25736,
+      15193,
+      8027,
+      4075,
+      2045,
+      1024,
+      512,
+      256,
+      128,
+      64,
+      32,
+      16
+    ],
+    "cordic_inv_k_q16": 39797,
+    "cordic_gain_policy": "x*INV_K_Q16>>16, 34-bit product, u16 saturate",
+    "median_taps": 5,
+    "iir": "HP alpha 31/2^5 + LP alpha 1/2^2, s32 states",
+    "window_W": 32,
+    "metric": "clamp_u32(var_int>>14), var_int=((W*sumsq-sum^2)>>10), Q16.16",
+    "thresh_q16_16": 3,
+    "thresh_walk_q16_16": 197,
+    "seeds": {
+      "empty": 3306160129,
+      "breathing": 3306160130,
+      "walking": 3306160131,
+      "adversarial": 3306160132
+    }
+  },
+  "scenarios": [
+    {
+      "label": "empty",
+      "start_index": 0,
+      "count": 500
+    },
+    {
+      "label": "breathing",
+      "start_index": 500,
+      "count": 500
+    },
+    {
+      "label": "walking",
+      "start_index": 1000,
+      "count": 500
+    },
+    {
+      "label": "adversarial",
+      "start_index": 1500,
+      "count": 500
+    }
+  ],
+  "files": {
+    "iq_in.hex": {
+      "sha256": "fbc365831f00bdb1f036e373a495514c605ba76a10a1e201cbd1bf33d0a20509",
+      "sample_count": 2000,
+      "format": "u32 packed {I[31:16],Q[15:0]}"
+    },
+    "expected_cordic_mag.hex": {
+      "sha256": "61452a9eb34b0f7973d4332aae85625a0c6f4f3a876c0a4a41bbb5ec7af0b6ed",
+      "sample_count": 2000,
+      "format": "u32 zero-extended u16 magnitude"
+    },
+    "expected_median.hex": {
+      "sha256": "538570c4c37db75593a48033e42aeb8135c157b98317c54851ee682e3e981e96",
+      "sample_count": 2000,
+      "format": "u32 zero-extended u16 median"
+    },
+    "expected_iir.hex": {
+      "sha256": "c42670e3031e8a38528e85f8c4765275b56ca26fe276ce2ab33acb2eb8b1001c",
+      "sample_count": 2000,
+      "format": "u32 two's-complement signed IIR"
+    },
+    "expected_metric.hex": {
+      "sha256": "d56b993f4aef80a2ccac4604b2c2de7054186da40647344d442d21e47d62141c",
+      "sample_count": 2000,
+      "format": "u32 Q16.16 metric"
+    },
+    "expected_wake.hex": {
+      "sha256": "e1c795b86503162fe4755c9b334f9411cc83a0001e287f12d613d5d1314df71e",
+      "sample_count": 2000,
+      "format": "u32 0/1 wake"
+    }
+  },
+  "provenance": {
+    "synthetic": "model/synthetic_csi.py (LCG seed per scenario, Fs=25 Hz)",
+    "real_sample_not_in_vectors": "model/data/esp32_csi_sample.csv from Tarakesh17/wifi-csi-har (MIT), commit 4080cbf8fcf0677c96d20ff2243b1c8a8fd0d970; used by pytest float-vs-fixed agreement tests only"
+  }
+}

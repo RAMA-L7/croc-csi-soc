@@ -107,3 +107,24 @@ Gotchas: `croc_rtl.f` is generated, not committed; vendored deps live under `rtl
 | M3 | LibreLane macro: ss/tt/ff STA @50 MHz WNS≥0/TNS=0; 0 DRC/antenna/LVS; `.lef/.lib` exported |
 | M4 | Full-chip STA + 0 DRC/LVS; PPA finalized |
 | M5 | Optional INT8 CNN; datasheet + tagged `v1.0` release |
+
+## 11. M1 addendum — frozen datapath parameters (binding for M2)
+
+Normative bit-level spec: header of `model/csi_fixed_golden.py`; measured
+evidence: `docs/m1_golden_model_report.md`. This addendum clarifies §7:
+`METRIC_OUT` is the **sliding-window variance of the IIR output**
+(W=32), converted to unsigned Q16.16 — not a filtered magnitude.
+
+| Item | Frozen M1 value |
+|---|---|
+| CORDIC | 12 iterations, quadrant pre-rotation (`I<0`), 18-bit x/y, `mag=clamp((x·39797)>>16,0,65535)` u16; phase (20b Q4.15) debug-only, may be dropped in M2 |
+| Median | 5-tap, replicate-prefill with first sample, u16 in/out |
+| IIR | `hp=(x−x_prev)+((hp·31)>>5)`, `lp+= (hp−lp)>>2`, s32 states (reachable ≤131070) |
+| Metric | `var_int=((32·sumsq−sum²)>>10)`; `METRIC_OUT=clamp_u32(var_int>>14)` Q16.16; 0 until window full; RTL sum s32 / sumsq u64 |
+| Default `THRESH` | `3` (Q16.16 = 4.578e-5 var); firmware walk level `197` (not a CSR) |
+| Model rate | Fs=25 Hz per-sample assumption (real median packet interval 0.041 s) |
+
+M1 gate evidence: CORDIC max err 6 LSB (225-pt grid); float-vs-fixed drop
+0.000 pp synthetic (100% both) and 0.165 pp on real ESP32 CSI (99.67%
+classifier agreement; absolute real accuracy near chance for both models —
+single-subcarrier limitation, see M1 report §4). Vectors: `verif/vectors/`.
