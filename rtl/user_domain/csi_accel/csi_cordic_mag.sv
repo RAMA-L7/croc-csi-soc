@@ -10,9 +10,9 @@
 //   - x/y signed 18-bit scalar stage registers (reachable |x|,|y| <=
 //     76338 < 2^17, no wrap).
 //   - Gain: mag = clamp((x * 39797) >>> 16, 0, 65535), 34-bit product.
-//   - Latency: in_valid_i cycle -> out_valid_o cycle = 15 cycles
-//     (stage0 register + 12 iteration registers + output register;
-//     measured in the M2B vector TB).
+//   - Latency: in_valid_i cycle -> out_valid_o = 14 elapsed cycles
+//     (stage0 + 12 iteration + output registers = 14 posedges;
+//     measured in M2B vector TB).
 // Accepts a new sample every cycle (valid pipeline); soft_rst_i flushes
 // all pipeline registers (valid bits cleared, first priority).
 

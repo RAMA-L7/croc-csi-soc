@@ -1,7 +1,9 @@
 """Pytest wrappers for the standalone csi_accel_core cocotb suite.
 
-Builds csi_accel_core+csi_datapath_stub once with Verilator (via the
-cocotb runner), then runs each cocotb testcase in verif/csi_core_cocotb.py
+Builds csi_accel_core with the M2B datapath sources
+(csi_cordic_mag/csi_median5/csi_iir_filter/csi_variance32/csi_datapath)
+once with Verilator (via the cocotb runner), then runs each cocotb
+testcase in verif/csi_core_cocotb.py
 in a fresh simulation and checks its JUnit results XML.
 
 Run:  python -m pytest verif/test_csi_core.py -v

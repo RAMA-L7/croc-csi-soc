@@ -5,8 +5,8 @@
 // IIR bandpass -> 32-sample variance. Same port contract as the M2A
 // stub (csi_accel_core needs no FSM changes): in_valid_i pulses one
 // sample; out_valid_o pulses when metric_o carries that sample's
-// METRIC_OUT. Total latency = CORDIC 15 + median 1 + IIR 1 +
-// variance 1 = 18 cycles (input cycle to output cycle; measured in TB).
+// METRIC_OUT. Total latency = CORDIC 14 + median 1 + IIR 1 +
+// variance 1 = 17 elapsed cycles (measured).
 // soft_rst_i flushes every stage to its reset/initial state.
 
 module csi_datapath (

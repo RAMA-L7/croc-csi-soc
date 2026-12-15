@@ -89,6 +89,7 @@ int main() {
     // Phase 1: 48 empty samples, golden metrics (all zero), no IRQ.
     for (int k = 0; k < 48; k++) {
         if (push_paced(empty_iq[k])) return fail(0x10u + (uint32_t)k);
+        if (wait_empty()) return fail(0x20u + (uint32_t)k);
     }
     if (wait_empty()) return fail(4);
     for (volatile int t = 0; t < 5000; t++) { }  // let last sample complete
