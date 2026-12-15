@@ -52,6 +52,9 @@ sources:
       - rtl/obi_timer/obi_timer.sv
       # Level 2
       - rtl/croc_domain.sv
+      - rtl/user_domain/csi_accel/csi_datapath_stub.sv
+      - rtl/user_domain/csi_accel/csi_accel_core.sv
+      - rtl/user_domain/csi_accel/csi_accel_obi.sv
       - rtl/user_domain.sv
       # add your design files with modules here
       # Level 3

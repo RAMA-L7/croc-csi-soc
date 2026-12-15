@@ -30,6 +30,9 @@ package user_pkg;
   } user_demux_outputs_e;
 
   /// Address rules given to user domain demultiplexer (see croc_pkg.sv for examples)
+  /// UserDesign is the CSI accelerator (rtl/user_domain/csi_accel/):
+  /// CSRs at croc_pkg::UserBaseAddr + 0x00..0x14 (docs/arch_spec.md sec.3);
+  /// the 4 KiB CSR window is enforced inside csi_accel_obi.
   localparam croc_pkg::addr_map_rule_t [0:0] UserAddrMap = '{
     '{
       idx:        UserDesign,

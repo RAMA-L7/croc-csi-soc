@@ -17,6 +17,7 @@
 #define OBI_TIMER_BASE_ADDR 0x0300A000
 #define IDMA_BASE_ADDR      0x0300B000
 #define USER_ROM_BASE_ADDR  0x20000000
+#define CSI_BASE_ADDR       0x20000000  // csi_accel CSRs (docs/arch_spec.md sec.3)
 
 // Frequencies
 #define TB_FREQUENCY        20000000
@@ -36,3 +37,4 @@
 #define IRQ_UART            17
 #define IRQ_GPIO            18
 #define IRQ_IDMA            19
+#define IRQ_CSI_WAKE        20  // user_domain interrupts_o[0] -> fast IRQ20

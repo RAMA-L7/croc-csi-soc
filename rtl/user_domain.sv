@@ -24,7 +24,10 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   output logic [NumExternalIrqs-1:0] interrupts_o    // interrupts to core
 );
 
-  assign interrupts_o = '0;
+  // CSI accelerator wake-up -> external interrupt 0 (-> RISC-V IRQ20,
+  // see docs/arch_spec.md sec.6). Remaining external IRQs tied off.
+  logic csi_wake_irq;
+  assign interrupts_o = {{(NumExternalIrqs-1){1'b0}}, csi_wake_irq};
 
 
   //////////////////////
@@ -108,20 +111,17 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
 //-------------------------------------------------------------------------------------------------
 
   ///////////////////////////////////
-  // Replace this with your Design //
+  // CSI Accelerator (M2A shell-first stub datapath) //
   ///////////////////////////////////
-  obi_err_sbr #(
-    .ObiCfg      ( SbrObiCfg     ),
-    .obi_req_t   ( sbr_obi_req_t ),
-    .obi_rsp_t   ( sbr_obi_rsp_t ),
-    .NumMaxTrans ( 1             ),
-    .RspData     ( 32'hBADCAB1E  )
-  ) i_your_design_goes_here (
+  // Subordinate at UserBaseAddr (0x2000_0000), first 4 KiB window.
+  // CSR map and OBI handshake: docs/arch_spec.md sec.3/5,
+  // rtl/user_domain/csi_accel/csi_accel_obi.sv.
+  csi_accel_obi i_csi_accel (
     .clk_i,
     .rst_ni,
-    .testmode_i ( testmode_i          ),
-    .obi_req_i  ( user_design_obi_req ),
-    .obi_rsp_o  ( user_design_obi_rsp )
+    .obi_req_i ( user_design_obi_req ),
+    .obi_rsp_o ( user_design_obi_rsp ),
+    .irq_o     ( csi_wake_irq        )
   );
 
   // Error Subordinate
