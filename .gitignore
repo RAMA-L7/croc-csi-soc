@@ -13,6 +13,8 @@
 /tmp
 /calibre
 /docs
+!/docs/
+!/docs/**
 __pycache__/
 *.pyc
 /technology

@@ -1,0 +1,12 @@
+*.sh eol=lf
+*.sv eol=lf
+*.v eol=lf
+*.py eol=lf
+*.c eol=lf
+*.h eol=lf
+*.sdc eol=lf
+Makefile eol=lf
+*.mk eol=lf
+Bender.yml eol=lf
+*.ipynb eol=lf
+*.md eol=lf
