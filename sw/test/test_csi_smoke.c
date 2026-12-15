@@ -117,8 +117,9 @@ int main() {
     if (CSI_STATUS & ST_WAKE_PEND) return fail(6);
 
     // 5. Alternating-magnitude sequence: (12000,0)/(0,0) -- magnitude
-    //    itself alternates (sign-only alternation would be constant
-    //    magnitude after CORDIC and would not sustain variance). The
+    //    itself alternates (sign-only alternation is constant-magnitude
+    //    after CORDIC: only an onset step transient, which decays;
+    //    magnitude alternation sustains the variance indefinitely). The
     //    golden model crosses metric>3 at overall sample 35 and reaches
     //    ~200 by sample 47; push 48 samples for margin.
     for (int k = 0; k < 48; k++) {
