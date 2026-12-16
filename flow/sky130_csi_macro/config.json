@@ -1,0 +1,25 @@
+{
+  "DESIGN_NAME": "csi_accel_core",
+  "PDK": "sky130A",
+  "STD_CELL_LIBRARY": "sky130_fd_sc_hd",
+  "VERILOG_FILES": [
+    "dir::../../rtl/user_domain/csi_accel/csi_cordic_mag.sv",
+    "dir::../../rtl/user_domain/csi_accel/csi_median5.sv",
+    "dir::../../rtl/user_domain/csi_accel/csi_iir_filter.sv",
+    "dir::../../rtl/user_domain/csi_accel/csi_variance32.sv",
+    "dir::../../rtl/user_domain/csi_accel/csi_datapath.sv",
+    "dir::../../rtl/user_domain/csi_accel/csi_accel_core.sv"
+  ],
+  "CLOCK_PORT": "clk_i",
+  "CLOCK_PERIOD": 20.0,
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 45,
+  "PL_TARGET_DENSITY_PCT": 55,
+  "GRT_ADJUSTMENT": 0.25,
+  "SYNTH_STRATEGY": "DELAY 1",
+  "PNR_SDC_FILE": "dir::csi_accel_core.sdc",
+  "SIGNOFF_SDC_FILE": "dir::csi_accel_core.sdc",
+  "RUN_MAGIC_DRC": true,
+  "RUN_LVS": true,
+  "RUN_ANTENNA_REPAIR": true
+}
