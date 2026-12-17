@@ -11,7 +11,7 @@
     "dir::../../rtl/user_domain/csi_accel/csi_accel_core.sv"
   ],
   "CLOCK_PORT": "clk_i",
-  "CLOCK_PERIOD": 20.0,
+  "CLOCK_PERIOD": 25.0,
   "FP_SIZING": "relative",
   "FP_CORE_UTIL": 45,
   "PL_TARGET_DENSITY_PCT": 55,

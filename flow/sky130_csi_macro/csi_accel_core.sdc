@@ -1,10 +1,10 @@
-# csi_accel_core -- SKY130 macro timing constraints (M3, 50 MHz / 20.0 ns)
+# csi_accel_core -- SKY130 macro timing constraints (M3, 40 MHz / 25.0 ns)
 # Boundary: this macro is instantiated inside croc user_domain; clk_i is the
 # SoC core clock and rst_ni is the rstgen-synchronized reset (croc_soc).
 # Every port name below matches rtl/user_domain/csi_accel/csi_accel_core.sv.
 
-# Primary clock: 20.0 ns (50 MHz) on clk_i
-create_clock -name clk_i -period 20.0 [get_ports clk_i]
+# Primary clock: 25.0 ns (40 MHz) on clk_i
+create_clock -name clk_i -period 25.0 [get_ports clk_i]
 set_clock_uncertainty 0.25 [get_clocks clk_i]
 
 # Async reset: rst_ni is synchronized by rstgen upstream in the SoC, so

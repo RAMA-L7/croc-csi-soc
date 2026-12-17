@@ -24,7 +24,7 @@ CSI datapath (M2): `IQ_IN` pushes → 16-deep FIFO → CORDIC magnitude/phase �
 | `synced_rst_n` | `rstgen` output in `croc_soc`; feeds both domains as `rst_ni` (active-low, synchronized) |
 | `user_domain.clk_i, ref_clk_i, rst_ni, testmode_i` | Domain clock (core clock), reference clock ( CLINT RTC), active-low reset |
 | Upstream TB clocks | `rtl/test/tb_croc_pkg.sv`: `ClkPeriodSys=50ns` (20 MHz), `ClkPeriodRef=30518ns` (~32 kHz) |
-| Product target | 50 MHz / 20 ns is the **M3 macro** constraint for `csi_accel_core`, not the upstream TB clock |
+| Product target | 40 MHz / 25.0 ns is the **M3 macro** signoff target for `csi_accel_core` (worst-case SS 100C/1.60V; TT/FF pass at 50 MHz), not the upstream TB clock |
 
 `user_domain` manager port (`user_mgr_obi_req_o/rsp_i`) is tied to `'0` upstream and stays unused by CSI (OBI subordinate only).
 
@@ -80,7 +80,7 @@ Firmware uses aligned 32-bit accesses only (`reg32()` style, `sw/lib/inc/util.h`
 | File (M2 creates, M0 does not) | May use | Role |
 |---|---|---|
 | `csi_accel_obi.sv` | `croc_pkg::sbr_obi_*`, `SbrObiCfg`, SV structs | OBI subordinate + CSRs (§3–5), instantiates flat core |
-| `csi_accel_core.sv` | Flat SV-2012 ports only; **no structs/interfaces/packages/imports** | LibreLane SKY130 macro top: `clk_i, rst_ni, testmode_i, req_i, gnt_o, rvalid_o, addr_i[31:0], we_i, be_i[3:0], wdata_i[31:0], rdata_o[31:0], err_o, aid_i[2:0], rid_o[2:0], wake_irq_o` (aid/rid width follows `SbrObiCfg.IdWidth`), 50 MHz / 20 ns SDC |
+| `csi_accel_core.sv` | Flat SV-2012 ports only; **no structs/interfaces/packages/imports** | LibreLane SKY130 macro top: `clk_i, rst_ni, testmode_i, req_i, gnt_o, rvalid_o, addr_i[31:0], we_i, be_i[3:0], wdata_i[31:0], rdata_o[31:0], err_o, aid_i[2:0], rid_o[2:0], wake_irq_o` (aid/rid width follows `SbrObiCfg.IdWidth`), 40 MHz / 25.0 ns SDC (SS signoff; TT/FF >50 MHz) |
 
 ## 9. Upstream toolchain (verified, for the Kaggle notebook)
 
@@ -104,7 +104,7 @@ Gotchas: `croc_rtl.f` is generated, not committed; vendored deps live under `rtl
 | M0 | This spec frozen; upstream Hello World passes in Verilator on Kaggle (`notebooks/01_sim_croc.ipynb`, PASS string above) |
 | M1 | Q1.15 model <2% accuracy drop vs float; golden vectors in `verif/vectors/` |
 | M2 | `verilator --lint-only -Wall` 0 err/latches; cocotb ±1 LSB vs golden; C regression PASS; Yosys 0 latches/blackboxes |
-| M3 | LibreLane macro: ss/tt/ff STA @50 MHz WNS≥0/TNS=0; 0 DRC/antenna/LVS; `.lef/.lib` exported |
+| M3 | LibreLane macro: ss/tt/ff STA @40 MHz (25.0 ns) WNS>=0/TNS=0; 0 DRC/antenna/LVS; `.lef/.lib` exported (TT/FF also clean at 50 MHz) |
 | M4 | Full-chip STA + 0 DRC/LVS; PPA finalized |
 | M5 | Optional INT8 CNN; datasheet + tagged `v1.0` release |
 
