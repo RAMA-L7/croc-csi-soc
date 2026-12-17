@@ -58,7 +58,7 @@ static int fail(uint32_t code) {
 }
 
 // Push one sample without overflowing the 16-deep FIFO (the DSP drains
-// at one sample per ~18-cycle pipeline latency, OBI pushes are faster).
+// at one sample per ~20-cycle pipeline latency, OBI pushes are faster).
 static int push_paced(uint32_t iq_word) {
     for (volatile int t = 0; t < 100000; t++) {
         if (!(CSI_STATUS & ST_FIFO_FULL)) break;

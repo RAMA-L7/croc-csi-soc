@@ -9,7 +9,7 @@
 //   golden model run standalone on this slice (walk[31]=661, walk[47]=
 //   816), and IRQ20 fires for real through the bootrom trap handler.
 // Sample pacing: poll fifo_full before each push (16-deep FIFO drains at
-// one sample per ~18-cycle pipeline latency), poll fifo_empty after.
+// one sample per ~20-cycle pipeline latency), poll fifo_empty after.
 #include <stdint.h>
 #include "config.h"
 #include "print.h"

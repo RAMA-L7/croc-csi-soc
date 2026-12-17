@@ -8,10 +8,14 @@
 //   metric = 0 until 32 valid samples entered since reset/soft_rst.
 // Circular buffer: mem[wr_ptr] is the oldest sample when count==32.
 // Accumulator bounds (reachable |lp| <= 131070 from csi_iir_filter):
-//   |sum| <= 32*131070 = 4,194,240          -> signed 64-bit used (margin)
-//   sumsq <= 32*131070^2 = 5.5e11 < 2^40    -> unsigned 64-bit used
-//   numerator <= 32*sumsq <= 1.8e13 < 2^44  -> unsigned 64-bit exact
-// Registered output: in_valid_i cycle -> out_valid_o next cycle.
+//   |sum| <= 32*131070 = 4,194,240          -> signed 32-bit (exact, >=24b)
+//   sumsq <= 32*131070^2 = 5.5e11 < 2^39    -> unsigned 64-bit (40b exact)
+//   numerator <= 32*sumsq <= 1.8e13 < 2^44  -> 64-bit exact
+// Pipelined (3-stage) for 50 MHz SKY130 timing closure:
+//   S1: capture x/popped, compute sq_new/sq_popped (2x 32x32 mul) + mem/ptr update
+//   S2: update sum/sumsq/count from S1 regs (no multiply)
+//   S3: compute sum_sq (1x 32x32 mul), numer/var/metric clamp -> out_valid_o/metric_o
+// Latency: 3 cycles (in_valid_i -> out_valid_o). Core FSM is latency-agnostic.
 
 module csi_variance32 (
   input  logic              clk_i,
@@ -26,75 +30,135 @@ module csi_variance32 (
   logic signed [31:0] mem [0:31];
   logic [4:0]         wr_ptr_q;
   logic [5:0]         count_q;  // 0..32
-  logic signed [63:0] sum_q;
-  logic [63:0]        sumsq_q;
+  logic signed [31:0] sum_q;    // narrowed from 64b: |sum| <= 4,194,240
+  logic [63:0]        sumsq_q;  // narrowed range (<2^39), kept 64b for safety
 
-  // Combinational next-state values for this sample
-  logic signed [63:0] x64;
-  logic signed [63:0] popped64;
-  logic signed [63:0] sum_next;
-  logic [63:0]        sq_new;
-  logic [63:0]        sq_popped;
-  logic [63:0]        sumsq_next;
-  logic [63:0]        sum_sq;
-  logic [63:0]        numer;
-  logic [63:0]        var_int;
-  logic [63:0]        metric64;
-  logic [31:0]        metric_next;
-  logic [5:0]         count_next;
+  // Stage 1 registers: sample capture + squaring
+  logic               vld_s1_q;
+  logic signed [31:0] x_s1_q;
+  logic signed [31:0] pop_s1_q;
+  logic [63:0]        sq_new_s1_q;
+  logic [63:0]        sq_pop_s1_q;
 
-  assign x64 = {{32{x_i[31]}}, x_i};
+  // Stage 2 registers: updated accumulators/count
+  logic               vld_s2_q;
+  logic signed [31:0] sum_s2_q;
+  logic [63:0]        sumsq_s2_q;
+  logic [5:0]         count_s2_q;
+
+  // Stage 1 combinational
+  logic signed [31:0] popped_s1;
+  logic signed [63:0] x64_s1;
+  logic signed [63:0] pop64_s1;
+
+  // Stage 2 combinational
+  logic signed [31:0] sum_next_s2;
+  logic [63:0]        sumsq_next_s2;
+  logic [5:0]         count_next_s2;
+
+  // Stage 3 combinational
+  logic signed [63:0] sum64_s3;
+  logic [63:0]        sum_sq_s3;
+  logic [63:0]        numer_s3;
+  logic signed [63:0] var_int_s3;
+  logic signed [63:0] metric64_s3;
+  logic [31:0]        metric_next_s3;
+
+  // --- Stage 1 combinational: read oldest sample, square new/old (32x32) ---
   always_comb begin
     if (count_q == 6'd32) begin
-      popped64 = {{32{mem[wr_ptr_q][31]}}, mem[wr_ptr_q]};
+      popped_s1 = mem[wr_ptr_q];
     end else begin
-      popped64 = 64'sd0;
+      popped_s1 = 32'sd0;
     end
   end
-  assign sum_next = sum_q + x64 - popped64;
-  assign sq_new = x64 * x64;
-  assign sq_popped = popped64 * popped64;
-  assign sumsq_next = sumsq_q + sq_new - sq_popped;
-  assign sum_sq = sum_next * sum_next;
-  assign numer = (sumsq_next << 5) - sum_sq;
-  assign var_int = numer >> 10;
-  assign metric64 = var_int >> 14;
-  assign count_next = (count_q < 6'd32) ? (count_q + 6'd1) : 6'd32;
+  assign x64_s1   = {{32{x_i[31]}}, x_i};
+  assign pop64_s1 = {{32{popped_s1[31]}}, popped_s1};
+
+  // --- Stage 2 combinational: accumulate (no multiply) ---
+  assign sum_next_s2   = sum_q + x_s1_q - pop_s1_q;
+  assign sumsq_next_s2 = sumsq_q + sq_new_s1_q - sq_pop_s1_q;
+  assign count_next_s2 = (count_q < 6'd32) ? (count_q + 6'd1) : 6'd32;
+
+  // --- Stage 3 combinational: sum*sum (32x32), numer, clamp ---
+  assign sum64_s3    = {{32{sum_s2_q[31]}}, sum_s2_q};
+  assign sum_sq_s3   = $unsigned(sum64_s3 * sum64_s3);
+  assign numer_s3    = (sumsq_s2_q << 5) - sum_sq_s3;
+  assign var_int_s3  = $signed(numer_s3) >>> 10;
+  assign metric64_s3 = var_int_s3 >>> 14;
 
   always_comb begin
-    if (count_next != 6'd32) begin
-      metric_next = 32'd0;
-    end else if (metric64 > 64'h0000_0000_FFFF_FFFF) begin
-      metric_next = 32'hFFFF_FFFF;
+    if (count_s2_q != 6'd32) begin
+      metric_next_s3 = 32'd0;
+    end else if (metric64_s3 > $signed(64'h0000_0000_FFFF_FFFF)) begin
+      metric_next_s3 = 32'hFFFF_FFFF;
+    end else if (metric64_s3 < $signed(64'sd0)) begin
+      metric_next_s3 = 32'd0;
     end else begin
-      metric_next = metric64[31:0];
+      metric_next_s3 = metric64_s3[31:0];
     end
   end
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      wr_ptr_q    <= 5'd0;
-      count_q     <= 6'd0;
-      sum_q       <= 64'sd0;
-      sumsq_q     <= 64'd0;
-      metric_o    <= 32'd0;
-      out_valid_o <= 1'b0;
+      wr_ptr_q     <= 5'd0;
+      count_q      <= 6'd0;
+      sum_q        <= 32'sd0;
+      sumsq_q      <= 64'd0;
+      vld_s1_q     <= 1'b0;
+      x_s1_q       <= 32'sd0;
+      pop_s1_q     <= 32'sd0;
+      sq_new_s1_q  <= 64'd0;
+      sq_pop_s1_q  <= 64'd0;
+      vld_s2_q     <= 1'b0;
+      sum_s2_q     <= 32'sd0;
+      sumsq_s2_q   <= 64'd0;
+      count_s2_q   <= 6'd0;
+      out_valid_o  <= 1'b0;
+      metric_o     <= 32'd0;
     end else if (soft_rst_i) begin
-      wr_ptr_q    <= 5'd0;
-      count_q     <= 6'd0;
-      sum_q       <= 64'sd0;
-      sumsq_q     <= 64'd0;
-      metric_o    <= 32'd0;
-      out_valid_o <= 1'b0;
+      wr_ptr_q     <= 5'd0;
+      count_q      <= 6'd0;
+      sum_q        <= 32'sd0;
+      sumsq_q      <= 64'd0;
+      vld_s1_q     <= 1'b0;
+      x_s1_q       <= 32'sd0;
+      pop_s1_q     <= 32'sd0;
+      sq_new_s1_q  <= 64'd0;
+      sq_pop_s1_q  <= 64'd0;
+      vld_s2_q     <= 1'b0;
+      sum_s2_q     <= 32'sd0;
+      sumsq_s2_q   <= 64'd0;
+      count_s2_q   <= 6'd0;
+      out_valid_o  <= 1'b0;
+      metric_o     <= 32'd0;
     end else begin
-      out_valid_o <= in_valid_i;
+      // Stage 1: capture + squaring (2x 32x32) + mem/ptr update
+      vld_s1_q <= in_valid_i;
       if (in_valid_i) begin
+        x_s1_q      <= x_i;
+        pop_s1_q    <= popped_s1;
+        sq_new_s1_q <= $unsigned(x64_s1 * x64_s1);
+        sq_pop_s1_q <= $unsigned(pop64_s1 * pop64_s1);
         mem[wr_ptr_q] <= x_i;
-        wr_ptr_q      <= wr_ptr_q + 5'd1;  // 5-bit wrap 31->0
-        count_q       <= count_next;
-        sum_q         <= sum_next;
-        sumsq_q       <= sumsq_next;
-        metric_o      <= metric_next;
+        wr_ptr_q    <= wr_ptr_q + 5'd1;  // 5-bit wrap 31->0
+      end
+
+      // Stage 2: accumulate + count (no multiply)
+      vld_s2_q <= vld_s1_q;
+      if (vld_s1_q) begin
+        sum_q      <= sum_next_s2;
+        sumsq_q    <= sumsq_next_s2;
+        count_q    <= count_next_s2;
+        sum_s2_q   <= sum_next_s2;
+        sumsq_s2_q <= sumsq_next_s2;
+        count_s2_q <= count_next_s2;
+      end
+
+      // Stage 3: sum*sum (32x32) + metric clamp
+      out_valid_o <= vld_s2_q;
+      if (vld_s2_q) begin
+        metric_o <= metric_next_s3;
       end
     end
   end

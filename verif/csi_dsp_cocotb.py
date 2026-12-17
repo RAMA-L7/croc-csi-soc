@@ -110,7 +110,7 @@ async def wait_fifo_empty(dut, max_tries=400):
 
 
 async def push_and_settle(dut, i, q):
-    """Push one sample, wait for the pop, then >18-cycle pipeline latency
+    """Push one sample, wait for the pop, then >20-cycle pipeline latency (19-cycle datapath + margin)
     so METRIC_OUT/STATUS reflect exactly this sample when checked."""
     await write_reg(dut, IQ_IN, pack_iq(i, q))
     await wait_fifo_empty(dut)

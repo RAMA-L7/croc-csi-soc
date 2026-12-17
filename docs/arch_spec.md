@@ -139,7 +139,7 @@ stage registers, `z` path dropped as unused — magnitude-path only),
 `csi_variance32` (circular buffer, s64/u64 accumulators sized for the
 reachable |lp| ≤ 131070 bound), composed by `csi_datapath`.
 **Latency (measured, elapsed cycles):** CORDIC 14 + median 1 + IIR 1 +
-variance 1 = **17 elapsed cycles** from the `in_valid_i` cycle to
+variance 3 = **19 elapsed cycles** from the `in_valid_i` cycle to
 `out_valid_o`.
 Bit-exactness: all 2,000 golden vectors pass at 0 LSB on every stage
 (cordic_mag / median / iir / metric / wake) in RTL simulation; the core

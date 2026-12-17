@@ -114,7 +114,7 @@ async def wait_fifo_empty(dut, max_tries=400):
 
 async def push_paced(dut, i, q):
     """Push one sample without overflowing the 16-deep FIFO, then let the
-    (18-cycle latency) datapath fully complete it before returning."""
+    (20-cycle settle; 19-cycle datapath) fully complete it before returning."""
     await write_reg(dut, IQ_IN, pack_iq(i, q))
     await wait_fifo_empty(dut)
     await cycles(dut, 20)
